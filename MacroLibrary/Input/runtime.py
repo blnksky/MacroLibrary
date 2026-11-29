@@ -83,8 +83,8 @@ class InputRuntime:
     def last(self, identifier: str, state: bool | None = None):
         return self.state.last(identifier, state)
 
-    def wait(self, identifier: str, timeout: int | None = None, pressed: bool | None = None) -> bool:
-        return self.state.wait(identifier, timeout, pressed)
+    def wait(self, identifier: str, timeout: int | None = None, state: bool | None = None) -> bool:
+        return self.state.wait(identifier, timeout, state)
 
     # ------------------------------------------------------------------
     # Sending

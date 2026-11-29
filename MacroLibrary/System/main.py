@@ -60,7 +60,7 @@ class Sys:
 
 
     @classmethod
-    def bind(cls , input : InputSig , call : Callable[[InputId]] , category : str = ""):
+    def bind(cls , input : InputId , call : Callable[[InputId]] , category : str = ""):
         if not cls._bind_data.get(category) : cls._bind_data[category] = []
         cls._bind_data[category].append((input , call))
 
@@ -176,7 +176,7 @@ class Sys:
 
 
     @classmethod
-    def rebind(cls , input : InputSig , output : InputSig):
+    def rebind(cls , input : InputId , output : InputId):
         bind = Input.rebind(input , output)
         bind.toggle(cls.state())
         cls.binds.add(bind)
@@ -184,7 +184,7 @@ class Sys:
 
 
     @classmethod
-    def buffer(cls , inp : InputSig , duration : int | None = None , interval : int | None = None):
+    def buffer(cls , inp : InputId , duration : int | None = None , interval : int | None = None):
         bind = Input.buffer(inp , duration=duration , interval=interval)
         bind.toggle(cls.state())
         cls.binds.add(bind)

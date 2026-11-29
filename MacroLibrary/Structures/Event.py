@@ -15,8 +15,8 @@ class Event(Generic[P]):
             return self.call(*args , **kwargs)
         
         def disconnect(self) -> Callable[P]:
-            if self in self.event._synced: self.event._synced.remove(self)
-            if self in self.event._connections: self.event._connections.remove(self)
+            if self in self.event._synced_: self.event._synced_.remove(self)
+            if self in self.event._connections_: self.event._connections_.remove(self)
             return self.call
 
     def sync(self , call : Callable[P] , idx : int | None = None) -> Connection[P]:
@@ -25,8 +25,8 @@ class Event(Generic[P]):
         """
 
         con = self.Connection(self , call)
-        if idx != None: self._synced.insert(idx , con)
-        else: self._synced.append(con)
+        if idx != None: self._synced_.insert(idx , con)
+        else: self._synced_.append(con)
         return con
     
     def connect(self , call : Callable[P]) -> Connection[P]:
@@ -35,7 +35,7 @@ class Event(Generic[P]):
         """
 
         con = self.Connection(self , call)
-        self._connections.add(con)
+        self._connections_.add(con)
         return con
     
     def syncOnce(self , call : Callable[P] , idx : int | None = None) -> Connection[P]:
@@ -73,52 +73,60 @@ class Event(Generic[P]):
             """
     
             thread = threading.current_thread()
-            self._buffer[thread] = None
-    
+            self._buffer_[thread] = None
+            
             while True:
-                if not self._tEvent.wait((timeout / 1000) if timeout != None else None): return False
-                if value == None or self._buffer[thread] != value: break
-    
-            args = self._buffer.pop(thread)
+                if not self._tEvent_.wait((timeout / 1000) if timeout != None else None): return False
+                if value == None: break
+                
+                v = self._buffer_[thread]
+                if type(v) == tuple and len(v) == 1: v = v[0]
+                
+                if v != value:
+                    v = None
+                self._buffer_[thread] = v
+                if v == value: break
+                
+            args = self._buffer_.pop(thread)
             return True if value != None else None if args == None or len(args) == 0 else args[0] if len(args) == 1 else args
     
 
     guard : Callable[P , bool | None]
-    _callsig : inspect.Signature
-    _connections : Set[Connection[P]]
-    _synced : List[Connection[P]]
-    _tEvent : threading.Event
-    _buffer : Dict[Thread , Tuple[Any , ...] | None]
+    _callsig_ : inspect.Signature
+    _connections_ : Set[Connection[P]]
+    _synced_ : List[Connection[P]]
+    _tEvent_ : threading.Event
+    _buffer_ : Dict[Thread , Tuple[Any , ...] | None]
 
 
     def __init__(self , guard : Callable[P , bool | None] = lambda *args : True) -> None:
         self.guard = guard
-        self._callsig = inspect.signature(guard)
-        self._synced = []
-        self._connections = set()
-        self._tEvent = threading.Event()
-        self._buffer = {}
+        self._callsig_ = inspect.signature(guard)
+        self._synced_ = []
+        self._connections_ = set()
+        self._tEvent_ = threading.Event()
+        self._buffer_ = {}
 
     def __call__(self, *args : P.args , **kwargs : P.kwargs) -> bool:
-        bound = self._callsig.bind_partial(*args , **kwargs); bound.apply_defaults()
+        bound = self._callsig_.bind_partial(*args , **kwargs); bound.apply_defaults()
         args = bound.args; kwargs = bound.kwargs
         if not self.guard(*args , **kwargs) : return False
         
-        for t , v in self._buffer.items():
+        for t , v in self._buffer_.items():
             if v != None : continue
-            self._buffer[t] = args
+            self._buffer_[t] = args
 
-        for c in self._synced.copy(): c(*args , **kwargs)
-        for c in self._connections.copy():
+        for c in self._synced_.copy(): c(*args , **kwargs)
+        for c in self._connections_.copy():
             threading.Thread(
                 target=c.__call__,
                 args=args,
                 kwargs=kwargs,
             ).start()
         
-        self._tEvent.set()
-        self._tEvent.wait()
-        self._tEvent.clear()
+        self._tEvent_.set()
+        self._tEvent_.wait()
+        self._tEvent_.clear()
         
         return True
 

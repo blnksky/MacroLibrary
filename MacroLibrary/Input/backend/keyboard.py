@@ -27,8 +27,8 @@ class Keyboard:
     def write(self, text: str, interval: float = 0.0) -> None:
         self.api.write(text, interval)
 
-    def wait(self, key: str, timeout: int | None = None, pressed: bool | None = None) -> bool:
-        return self.api.wait(key, timeout, pressed)
+    def wait(self, key: str, timeout: int | None = None, state: bool | None = None) -> bool:
+        return self.api.wait(key, timeout, state)
 
     def hook(self, callback, suppress: bool = False):
         return self.api.hook(callback, device="keyboard", suppress=suppress)

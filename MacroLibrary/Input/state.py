@@ -95,11 +95,11 @@ class InputState:
     # Waiting
     # ------------------------------------------------------------------
 
-    def wait(self, identifier: str, timeout: int | None = None, pressed: bool | None = None):
+    def wait(self, identifier: str, timeout: int | None = None, state: bool | None = None):
         """
-        Block until ``identifier`` reaches ``pressed``.
+        Block until ``identifier`` reaches ``state``.
 
-        With no explicit ``pressed`` value the *opposite* of the current state
+        With no explicit ``state`` value the *opposite* of the current state
         is awaited, matching the historical ``Input.wait`` behaviour: calling
         ``wait(id)`` inside a down callback waits for the matching release.
         Returns ``True``/``False`` for "reached / timed out"; without a timeout
@@ -110,11 +110,11 @@ class InputState:
         except (keymap.UnknownInput, ValueError):
             return False
 
-        if pressed is None:
-            pressed = sig.state if sig.state is not None else not self.get(sig.ids[0] if sig.ids else identifier)
+        if state is None:
+            state = sig.state if sig.state is not None else not self.get(sig.ids[0] if sig.ids else identifier)
 
         def reached() -> bool:
-            return all(self.pressed(i) for i in sig.ids) == pressed if sig.ids else True
+            return all(self.pressed(i) for i in sig.ids) == state if sig.ids else True
 
         with self._condition:
             if reached():

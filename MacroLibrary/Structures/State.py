@@ -9,8 +9,9 @@ class State(Event[bool] , Generic[T]):
     update : Event[int | None]
     buffer : int | None
     
-    _prevState_ : bool
+    _prevValue_ : bool
     _get_ : Callable[[bool] , bool] | None = None
+
 
     def __init__(self, guard: Callable[[bool], bool] = lambda *args: True , get: Callable[[bool] , bool] | None = None , value : T = 0 , buffer : int | None = None) -> None:
         super().__init__(guard)
@@ -21,12 +22,13 @@ class State(Event[bool] , Generic[T]):
         self.inverse = self.Inverse(self)
 
         self._get_ = get
-        self._prevState_ = self()
+        self._prevValue_ = self()
 
         self.update(value)
         
 
     def __call__(self) -> bool: return self.value
+    
     
     def _update(self , increment : T | None = None):
         value = self.value
@@ -48,6 +50,7 @@ class State(Event[bool] , Generic[T]):
         
         return True
 
+
     def wait(self , timeout : int | None = None , value : bool | None = None) -> Any:
         """
         Yield current thread until either timeout or positive state change / the specified value is reached. Returns false on timeout
@@ -56,6 +59,7 @@ class State(Event[bool] , Generic[T]):
         if value != None and self() == value: return True
         return super().wait(timeout , value)
 
+
     def __enter__(self):
         if not self.wait(self.buffer , False): raise TimeoutError()
         self.update(True if isinstance(self.value , bool) else 1)
@@ -63,6 +67,7 @@ class State(Event[bool] , Generic[T]):
 
     def __exit__(self , exc_type, exc_value, traceback):
         self.update(False if isinstance(self.value , bool) else -1)
+
 
     inverse : State.Inverse[T]
     class Inverse(Generic[G]):

@@ -82,16 +82,16 @@ class InputAPI:
     def write(self, text: str, interval: float = 0.0) -> None:
         self.backend.write(text, interval)
 
-    def wait(self, identifier: str, timeout: int | None = None, pressed: bool | None = None) -> bool:
+    def wait(self, identifier: str, timeout: int | None = None, state: bool | None = None) -> bool:
         """Poll-based wait for the low-level API (the binding layer has a better one)."""
         import time
 
         identifier = self._id(identifier)
-        if pressed is None:
-            pressed = not self.is_pressed(identifier)
+        if state is None:
+            state = not self.is_pressed(identifier)
 
         deadline = None if timeout is None else time.monotonic() + timeout / 1000
-        while self.is_pressed(identifier) != pressed:
+        while self.is_pressed(identifier) != state:
             if deadline is not None and time.monotonic() >= deadline:
                 return False
             time.sleep(0.001)
