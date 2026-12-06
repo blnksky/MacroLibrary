@@ -93,9 +93,9 @@ def last(id: InputId, state: bool | None = None):
     return runtime.last(id, state)
 
 
-def wait(id: InputId, timeout: int | None = None, state: bool | None = None) -> bool:
+def wait(id: InputId, state: bool | None = None , timeout: int | None = None) -> bool:
     """Block until ``id`` reaches ``state`` (default: the opposite state)."""
-    return runtime.wait(id, timeout, state)
+    return runtime.wait(id, state , timeout)
 
 
 def toggle(id: InputId, timeout: int = 0) -> None:
