@@ -167,7 +167,7 @@ class InputRuntime:
             return
 
         def later() -> None:
-            self.state.wait(first, timeout, not target)
+            self.state.wait(first, not target , timeout)
             sleep(timeout)
             self.resolve(id)
 
@@ -239,7 +239,7 @@ class InputRuntime:
                 return
             active.set()
             threading.Thread(target=repeat, name="input-buffer", daemon=True).start()
-            self.state.wait(keymap.parse(inp).ids[0], None, False)
+            self.state.wait(keymap.parse(inp).ids[0], False , None)
             if duration > 0:
                 sleep(duration)
             active.clear()
