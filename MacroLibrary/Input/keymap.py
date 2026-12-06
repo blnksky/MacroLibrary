@@ -401,7 +401,7 @@ def compile(input: "str | Iterable[str]") -> tuple[str, ...]:
 
 def _split(value: str) -> list[str]:
     stripped = value.strip()
-    if stripped == "+":
+    if stripped == "+" or stripped == ",":
         return [stripped]          # literal plus, not a separator
     return [part.strip() for part in value.replace("+", ",").split(",")]
 

@@ -95,7 +95,7 @@ class InputState:
     # Waiting
     # ------------------------------------------------------------------
 
-    def wait(self, identifier: str, timeout: int | None = None, state: bool | None = None):
+    def wait(self, identifier: str, state: bool | None = None , timeout: int | None = None):
         """
         Block until ``identifier`` reaches ``state``.
 

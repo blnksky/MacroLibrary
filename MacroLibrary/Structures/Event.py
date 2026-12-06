@@ -66,29 +66,6 @@ class Event(Generic[P]):
         con.call = f
         
         return con
-
-    def wait(self , timeout : int | None = None , value : Any | None = None) -> Any:
-            """
-            Yield current thread until either timeout or an event, returning the arguments of the event call or false on timeout. Returns true instead if specified value is received.
-            """
-    
-            thread = threading.current_thread()
-            self._buffer_[thread] = None
-            
-            while True:
-                if not self._tEvent_.wait((timeout / 1000) if timeout != None else None): return False
-                if value == None: break
-                
-                v = self._buffer_[thread]
-                if type(v) == tuple and len(v) == 1: v = v[0]
-                
-                if v != value:
-                    v = None
-                self._buffer_[thread] = v
-                if v == value: break
-                
-            args = self._buffer_.pop(thread)
-            return True if value != None else None if args == None or len(args) == 0 else args[0] if len(args) == 1 else args
     
 
     guard : Callable[P , bool | None]
@@ -106,6 +83,7 @@ class Event(Generic[P]):
         self._connections_ = set()
         self._tEvent_ = threading.Event()
         self._buffer_ = {}
+
 
     def __call__(self, *args : P.args , **kwargs : P.kwargs) -> bool:
         bound = self._callsig_.bind_partial(*args , **kwargs); bound.apply_defaults()
@@ -129,5 +107,29 @@ class Event(Generic[P]):
         self._tEvent_.clear()
         
         return True
+
+    
+    def wait(self , timeout : int | None = None , value : Any | None = None) -> Any:
+        """
+        Yield current thread until either timeout or an event, returning the arguments of the event call or false on timeout. Returns true instead if specified value is received.
+        """
+
+        thread = threading.current_thread()
+        self._buffer_[thread] = None
+        
+        while True:
+            if not self._tEvent_.wait((timeout / 1000) if timeout != None else None): return False
+            if value == None: break
+            
+            v = self._buffer_[thread]
+            if type(v) == tuple and len(v) == 1: v = v[0]
+            
+            if v != value:
+                v = None
+            self._buffer_[thread] = v
+            if v == value: break
+            
+        args = self._buffer_.pop(thread)
+        return True if value != None else None if args == None or len(args) == 0 else args[0] if len(args) == 1 else args
 
 __all__ = ["Event"]

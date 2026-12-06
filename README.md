@@ -468,7 +468,7 @@ Input.get("w")                 # physical state, chord aware
 Input.get("lctrl, w")
 Input.is_pressed("w")          # virtual held state + OS physical state
 Input.wait("w")                # wait for the opposite of the current state
-Input.wait("w", 2000)          # milliseconds
+Input.wait("w", timeout=2000)          # milliseconds
 Input.wait("w", pressed=True)  # wait for it to go down
 Input.last("w")                # (state, timestamp_ms)
 Input.last("w", True)          # timestamp of the last down
