@@ -15,7 +15,7 @@ class InputAPI:
     Merged keyboard + mouse facade over a :class:`Backend`.
 
     This is the low-level API (``Input.press`` / ``Input.mouse.click`` ...).
-    High-level binding helpers live in ``Input.base``.
+    High-level binding helpers live in ``Input``.
     """
 
     def __init__(self, backend) -> None:

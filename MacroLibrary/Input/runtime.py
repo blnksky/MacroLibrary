@@ -2,8 +2,8 @@
 High level runtime: bindings, state, session, macros.
 
 One ``InputRuntime`` owns everything that used to be module-level globals in
-``base.py`` (``inputStates``, ``rebinds``, ``inputQueue``, ...). ``base.py`` is
-now a thin facade over this object.
+the old ``base.py`` (``inputStates``, ``rebinds``, ``inputQueue``, ...).
+``Input/__init__.py`` is now a thin facade over this object.
 """
 
 from __future__ import annotations
@@ -43,8 +43,8 @@ class InputRuntime:
 
         # Compatibility events (``Input.send.connect(...)``).
         self.send = Event(self._send)
-        self.down = Event(lambda id: None)
-        self.up = Event(lambda id: None)
+        self.down = Event(lambda id: True)
+        self.up = Event(lambda id: True)
 
         self._buffer_stops: dict[int, threading.Event] = {}
 
@@ -96,7 +96,7 @@ class InputRuntime:
         state: bool | None = None,
         rebind: bool = False,
         stateDelay: int | None = None,
-    ) -> bool:
+    ) -> keymap.Signature | None:
         sig = keymap.parse(input)
 
         if rebind or sig.rebind:
@@ -106,10 +106,10 @@ class InputRuntime:
 
         if sig.text is not None:
             self.backend.write(sig.text)
-            return True
+            return sig
 
         if not sig.ids:
-            return False
+            return None
 
         if state is None and sig.state is not None:
             state = sig.state
@@ -125,7 +125,7 @@ class InputRuntime:
                 if stateDelay:
                     sleep(stateDelay)
                 self.backend.release(identifier)
-            return True
+            return sig
 
         if state is True:
             for identifier in sig.ids:
@@ -141,9 +141,9 @@ class InputRuntime:
                 sleep(stateDelay)
             for identifier in reversed(sig.ids):
                 self.backend.release(identifier)
-        return True
+        return sig
 
-    def send_sync(self, input, state: bool | None = None, rebind: bool = False, stateDelay: int | None = None) -> bool:
+    def send_sync(self, input, state: bool | None = None, rebind: bool = False, stateDelay: int | None = None) -> keymap.Signature | None:
         """Call the send guard directly, bypassing the Event fan-out."""
         return self._send(input, state, rebind, stateDelay)
 

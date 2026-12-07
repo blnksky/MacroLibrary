@@ -1,7 +1,16 @@
 from .common import *
 import inspect
+from collections import deque
 
 P = ParamSpec("P")
+
+def _accept(*args : Any , **kwargs : Any) -> bool:
+    """
+    Default event guard: accepts every launch.
+    """
+
+    return True
+
 class Event(Generic[P]):
     class Connection(Generic[P]):
         call : Callable[P]
@@ -68,31 +77,50 @@ class Event(Generic[P]):
         return con
     
 
-    guard : Callable[P , bool | None]
+    guard : Callable[P , Any | None]
     _callsig_ : inspect.Signature
     _connections_ : Set[Connection[P]]
     _synced_ : List[Connection[P]]
-    _tEvent_ : threading.Event
-    _buffer_ : Dict[Thread , Tuple[Any , ...] | None]
+    _condition_ : threading.Condition
+    _buffer_ : Dict[Thread , deque[Tuple[Any , ...]]]
 
 
-    def __init__(self , guard : Callable[P , bool | None] = lambda *args : True) -> None:
-        self.guard = guard
-        self._callsig_ = inspect.signature(guard)
+    def __init__(self , guard : Callable[P , Any | None] | None = None) -> None:
+        self.guard = cast(Callable[P , Any | None] , guard if guard is not None else _accept)
+        self._callsig_ = inspect.signature(self.guard)
         self._synced_ = []
         self._connections_ = set()
-        self._tEvent_ = threading.Event()
+        self._condition_ = threading.Condition()
         self._buffer_ = {}
 
 
-    def __call__(self, *args : P.args , **kwargs : P.kwargs) -> bool:
+    @overload
+    def __call__(self) -> Any | None:
+        """
+        Launch the event with the guard's own defaults.
+
+        ParamSpec does not carry default values, so when the guard is described by a
+        plain ``Callable[P, ...]`` (an explicit ``Event[...]`` annotation or a subclass
+        such as ``State``) the defaults are invisible to the type checker. The runtime
+        binds the guard signature with ``apply_defaults``, so this overload mirrors
+        that behaviour and lets such events be fired without arguments.
+        """
+        ...
+
+    @overload
+    def __call__(self , *args : P.args , **kwargs : P.kwargs) -> Any | None: ...
+
+    def __call__(self , *args : Any , **kwargs : Any) -> Any | None:
+        '''
+        First calls the event guard, which verifies the input. Defaults to accepting.
+        The launch continues as long as the guard doesn't return None, and the guard's
+        return value is passed on to the caller.
+        '''
+
         bound = self._callsig_.bind_partial(*args , **kwargs); bound.apply_defaults()
         args = bound.args; kwargs = bound.kwargs
-        if not self.guard(*args , **kwargs) : return False
-        
-        for t , v in self._buffer_.items():
-            if v != None : continue
-            self._buffer_[t] = args
+        r = self.guard(*args , **kwargs)
+        if r is None: return None
 
         for c in self._synced_.copy(): c(*args , **kwargs)
         for c in self._connections_.copy():
@@ -101,12 +129,18 @@ class Event(Generic[P]):
                 args=args,
                 kwargs=kwargs,
             ).start()
-        
-        self._tEvent_.set()
-        self._tEvent_.wait()
-        self._tEvent_.clear()
-        
-        return True
+
+        # Queue the launch arguments for every thread already waiting, then wake
+        # them all. Depositing under the lock (and before notifying) is what
+        # prevents a waiter from missing an event that fires between its check
+        # and its wait; a per-thread queue keeps rapid successive launches from
+        # overwriting one another.
+        with self._condition_:
+            for buffer in self._buffer_.values():
+                buffer.append(args)
+            self._condition_.notify_all()
+
+        return r
 
     
     def wait(self , timeout : int | None = None , value : Any | None = None) -> Any:
@@ -115,21 +149,31 @@ class Event(Generic[P]):
         """
 
         thread = threading.current_thread()
-        self._buffer_[thread] = None
-        
-        while True:
-            if not self._tEvent_.wait((timeout / 1000) if timeout != None else None): return False
-            if value == None: break
-            
-            v = self._buffer_[thread]
-            if type(v) == tuple and len(v) == 1: v = v[0]
-            
-            if v != value:
-                v = None
-            self._buffer_[thread] = v
-            if v == value: break
-            
-        args = self._buffer_.pop(thread)
-        return True if value != None else None if args == None or len(args) == 0 else args[0] if len(args) == 1 else args
+        deadline = None if timeout is None else time.monotonic() + timeout / 1000
+
+        with self._condition_:
+            buffer = self._buffer_.setdefault(thread , deque())
+            try:
+                while True:
+                    while not buffer:
+                        if deadline is None:
+                            self._condition_.wait()
+                            continue
+
+                        remaining = deadline - time.monotonic()
+                        if remaining <= 0: return False
+                        self._condition_.wait(remaining)
+
+                    args = buffer.popleft()
+                    if value is None:
+                        return None if len(args) == 0 else args[0] if len(args) == 1 else args
+
+                    v = args[0] if len(args) == 1 else args
+                    if v == value: return True
+
+                    # This launch does not match the requested value; keep
+                    # draining the queue for a matching one.
+            finally:
+                self._buffer_.pop(thread , None)
 
 __all__ = ["Event"]

@@ -2,7 +2,7 @@
 Physical input state.
 
 This replaces the globals (``inputStates``, ``inputQueue``, ``stateTS``) and the
-import-time cleanup thread of the old ``base.py``. State is always tracked,
+import-time cleanup thread of the old facade module. State is always tracked,
 even while the binding system is suspended, so ``get()`` / ``is_pressed()``
 stay truthful before a hook is installed and during suspension.
 """

@@ -693,12 +693,33 @@ Sys.active.sync(lambda value: print("really active:", value))
 
 ### `Event`
 
-`Event` is a callable fan-out with an optional guard.
+`Event` is a callable fan-out with an optional guard. The guard decides whether a
+launch happens, and its return value becomes the return value of the event call:
+
+- `None` aborts the launch: no callback runs and the call returns `None`.
+- Any other value, including `False` or `0`, lets the launch continue and is
+  passed back to the caller.
 
 ```python
-changed = Event()               # every call is accepted
-changed = Event(lambda value: value > 0)   # guard rejects non-positive values
+changed = Event()               # every call is accepted, returns True
+changed = Event(lambda value: None if value <= 0 else value)
+# rejects non-positive values, accepts the rest and returns the accepted value
 ```
+
+The guard signature is bound with its defaults before the guard is called, so an
+event can be fired without arguments whenever its guard defines them:
+
+```python
+value = Event(lambda current=0: current)   # guard defaults current to 0
+value()                                    # launches with 0, returns 0
+```
+
+`Event` also inherits the guard's parameter types and defaults for type checking.
+When the guard is widened to a plain `Callable[...]` (an explicit `Event[...]`
+annotation, or a subclass such as `State`), `ParamSpec` cannot carry the default
+values, so `__call__` additionally accepts a bare call. The defaults are applied
+at runtime, and a `TypeError` is raised if the guard requires arguments that were
+not supplied.
 
 Connect callbacks:
 

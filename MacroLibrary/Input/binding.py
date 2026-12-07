@@ -5,7 +5,7 @@ A ``Bind`` is a declarative rule: "when this signature fires, run this
 callback". Binds are disabled by default and do not own any global state. The
 ``Registry`` decides, per event, which binds fire and whether the event is
 consumed. This replaces ``Bind``/``InputConnection``/``block`` bookkeeping from
-the old ``base.py``.
+the old facade module.
 """
 
 from __future__ import annotations

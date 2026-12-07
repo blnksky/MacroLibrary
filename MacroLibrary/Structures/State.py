@@ -13,11 +13,11 @@ class State(Event[bool] , Generic[T]):
     _get_ : Callable[[bool] , bool] | None = None
 
 
-    def __init__(self, guard: Callable[[bool], bool] = lambda *args: True , get: Callable[[bool] , bool] | None = None , value : T = 0 , buffer : int | None = None) -> None:
+    def __init__(self, guard: Callable[[bool], Any | None] = lambda *args: True , get: Callable[[bool] , bool] | None = None , value : T = 0 , buffer : int | None = None) -> None:
         super().__init__(guard)
         self.value = False
         self.counter = 0
-        self.update = Event(lambda i: self._update(i))
+        self.update = Event(self._update)
         self.buffer = buffer
         self.inverse = self.Inverse(self)
 
@@ -27,10 +27,15 @@ class State(Event[bool] , Generic[T]):
         self.update(value)
         
 
-    def __call__(self) -> bool: return self.value
+    def __call__(self , *args : Any , **kwargs : Any) -> bool:
+        """
+        Reading a State never launches it; arguments are accepted for Event compatibility and ignored.
+        """
+
+        return self.value
     
     
-    def _update(self , increment : T | None = None):
+    def _update(self , increment : int | None = None):
         value = self.value
 
         if increment == None:
