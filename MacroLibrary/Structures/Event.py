@@ -4,6 +4,11 @@ from collections import deque
 
 P = ParamSpec("P")
 
+#: A connection callback. Parameters are matched at runtime (by name first,
+#: then position), so callbacks may use different names or declare fewer
+#: parameters than the event guard.
+Callback = Callable[..., Any]
+
 def _accept(*args : Any , **kwargs : Any) -> bool:
     """
     Default event guard: accepts every launch.
@@ -13,22 +18,21 @@ def _accept(*args : Any , **kwargs : Any) -> bool:
 
 class Event(Generic[P]):
     class Connection(Generic[P]):
-        call : Callable[P]
+        call : Callable[P , Any]
         event : Event[P]
-        def __init__(self , event : Event[P] , call : Callable[P]) -> None:
-            call = matchParams(event.guard , call)
-            self.call = call
+        def __init__(self , event : Event[P] , call : Callback) -> None:
+            self.call = matchParams(event.guard , call)
             self.event = event
 
         def __call__(self , *args : P.args , **kwargs : P.kwargs) -> Any:
             return self.call(*args , **kwargs)
         
-        def disconnect(self) -> Callable[P]:
+        def disconnect(self) -> Callable[P , Any]:
             if self in self.event._synced_: self.event._synced_.remove(self)
             if self in self.event._connections_: self.event._connections_.remove(self)
             return self.call
 
-    def sync(self , call : Callable[P] , idx : int | None = None) -> Connection[P]:
+    def sync(self , call : Callback , idx : int | None = None) -> Connection[P]:
         """
         Connects a synced callback of call to the event launch. The callback order is determined by the order in which the calls are added, modified by the optional idx.
         """
@@ -38,7 +42,7 @@ class Event(Generic[P]):
         else: self._synced_.append(con)
         return con
     
-    def connect(self , call : Callable[P]) -> Connection[P]:
+    def connect(self , call : Callback) -> Connection[P]:
         """
         Connects a parallel callback of call to the event launch.
         """
@@ -47,7 +51,7 @@ class Event(Generic[P]):
         self._connections_.add(con)
         return con
     
-    def syncOnce(self , call : Callable[P] , idx : int | None = None) -> Connection[P]:
+    def syncOnce(self , call : Callback , idx : int | None = None) -> Connection[P]:
             """
             Connects a synced callback of call to be called once on the next event launch. The callback order is determined by the order in which the calls are added, modified by the optional idx.
             """
@@ -61,7 +65,7 @@ class Event(Generic[P]):
             
             return con
 
-    def once(self , call : Callable[P]) -> Connection[P]:
+    def once(self , call : Callback) -> Connection[P]:
         """
         Connects a parallel callback of call to be called once on the next event launch.
         """

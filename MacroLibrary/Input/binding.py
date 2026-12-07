@@ -33,7 +33,7 @@ class Bind:
     def __init__(
         self,
         input,
-        call: Callable[[str], Any],
+        call: Callable[..., Any],
         *,
         block: bool | None = None,
         enabled: bool = True,

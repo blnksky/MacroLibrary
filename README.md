@@ -730,6 +730,27 @@ changed.once(callback)          # parallel, removed after one call
 changed.syncOnce(callback)      # inline, removed after one call
 ```
 
+Callbacks are matched to the event's arguments by name first, then by position.
+They do not have to reuse the guard's parameter names, and they may declare
+fewer parameters than the event provides:
+
+```python
+changed = Event(lambda value, source="x": value)
+
+changed.sync(lambda v: print(v))            # positional:             value
+changed.sync(lambda source: print(source))  # by name:                source
+changed.sync(lambda: print("changed"))      # ignores the arguments
+```
+
+A callback parameter whose name matches a guard parameter receives that value
+first; otherwise it consumes the next unused value in order. Optional callback
+parameters fall back to their own defaults. A callback that requires more
+values than the event provides raises `TypeError`.
+
+The decorated connection still carries the event's parameter types, so
+`@changed.sync` gives you a typed callable even when the callback itself uses
+different names.
+
 Fire it and wait for it:
 
 ```python
